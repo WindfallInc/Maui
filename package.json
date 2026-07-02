@@ -1,0 +1,27 @@
+{
+  "name": "maui",
+  "version": "2.0.0",
+  "description": "A lightweight zero-config JavaScript variant engine for normal HTML class attributes.",
+  "type": "module",
+  "main": "dist/maui.js",
+  "module": "src/maui.js",
+  "exports": {
+    ".": {
+      "import": "./src/maui.js",
+      "default": "./dist/maui.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test tests/maui.test.js"
+  },
+  "keywords": [
+    "css",
+    "variants",
+    "responsive",
+    "vanilla-js"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

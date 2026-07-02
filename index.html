@@ -1,61 +1,221 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-	<title>Maui - Super Small CSS Framework</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maui v2 Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f7f7f4;
+      color: #202124;
+    }
 
-	<style type="text/css">
+    html.dark {
+      color-scheme: dark;
+      background: #161716;
+      color: #f3f3ee;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    main {
+      width: min(920px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0;
+    }
 
     section {
-      width: 100%;
-      max-width: 1024px;
-      margin: auto;
+      border-top: 1px solid #d8d8d0;
+      padding: 28px 0;
     }
 
-		.blue {
-      color: blue;
+    .dark section {
+      border-color: #343631;
     }
 
-    .red {
-      color: red;
+    h1,
+    h2,
+    p {
+      margin: 0;
     }
 
-    .orange {
-      color: orange;
+    h1 {
+      font-size: clamp(2rem, 5vw, 4.5rem);
+      line-height: 1;
     }
 
-    .left {
-      text-align: left;
+    h2 {
+      margin-bottom: 12px;
+      font-size: 1rem;
+      letter-spacing: 0;
     }
 
-    .center {
-      text-align: center;
+    p {
+      max-width: 62ch;
+      line-height: 1.6;
     }
 
-    .right {
-      text-align: right;
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .button {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      padding: 12px 18px;
+      transition: box-shadow 160ms ease, transform 160ms ease, background 160ms ease, color 160ms ease;
+    }
+
+    .button:active {
+      transform: translateY(1px);
     }
 
     .padding {
       padding: 20px 0;
     }
 
-    .hidden {
-      display: none;
+    .blue {
+      background: #d9edff;
+      color: #064a82;
     }
 
-	</style>
+    h1.blue {
+      background: transparent;
+      color: #1464d2;
+    }
 
+    .red {
+      background: #ffe1df;
+      color: #b3261e;
+    }
+
+    h1.red {
+      background: transparent;
+      color: #c5221f;
+    }
+
+    .orange {
+      background: #ffe5c2;
+      color: #984c00;
+    }
+
+    h1.orange {
+      background: transparent;
+      color: #e8710a;
+    }
+
+    .white {
+      background: #f5f5f0;
+      color: #161716;
+    }
+
+    .shadow {
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .outline {
+      outline: 3px solid #1464d2;
+      outline-offset: 3px;
+    }
+
+    .plain-card {
+      border: 1px solid #d8d8d0;
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .dark .plain-card {
+      border-color: #343631;
+    }
+
+    .wide {
+      max-width: 100%;
+    }
+
+    .tall {
+      min-height: 120px;
+      display: grid;
+      place-items: center start;
+    }
+  </style>
+  <script>
+    window.MauiConfig = {
+      variants: {
+        tall: function () {
+          return window.innerHeight > 700;
+        }
+      }
+    };
+  </script>
 </head>
-
 <body>
+  <main>
+    <h1 class="padding blue md:red lg:orange">Header</h1>
 
-  <section>
-    <h1 x-class="padding sm:blue md:red lg:orange">Title | <span x-class='md:hidden lg:hidden'>Small</span> <span x-class='sm:hidden lg:hidden'>Medium</span> <span x-class='sm:hidden md:hidden'>Large</span> </h1>
+    <section>
+      <h2>Responsive Color</h2>
+      <p class="blue md:red lg:orange">
+        Resize the viewport. Maui removes inactive variant tokens and leaves the active classes in normal class order.
+      </p>
+    </section>
 
-    <p x-class="sm:center md:right lg:left">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-  </section>
+    <section>
+      <h2>Hover And Stacked Variants</h2>
+      <button class="button blue md:red hover:shadow md:hover:orange dark:white">
+        Click me
+      </button>
+    </section>
 
+    <section>
+      <h2>Dark Mode</h2>
+      <div class="row">
+        <button class="button blue dark:white" id="theme-toggle" type="button">Toggle dark</button>
+        <p class="light:blue dark:white">This text changes when the root <code>dark</code> class changes.</p>
+      </div>
+    </section>
 
-	<script src="maui.min.js"></script>
+    <section>
+      <h2>State Variants</h2>
+      <button class="button blue focus:outline active:orange disabled:white" type="button">
+        Focus or press me
+      </button>
+      <button class="button disabled:white" type="button" disabled>
+        Disabled
+      </button>
+    </section>
+
+    <section>
+      <h2>Custom Variant</h2>
+      <div class="plain-card tall:wide tall:orange">
+        The <code>tall:</code> variant comes from <code>window.MauiConfig</code>.
+      </div>
+    </section>
+
+    <section>
+      <h2>Plain CSS</h2>
+      <p class="plain-card blue hover:shadow md:wide">
+        These are ordinary CSS classes. Maui does not require Tailwind, Orca, generated CSS, npm, or a build step.
+      </p>
+    </section>
+  </main>
+
+  <script src="maui.js"></script>
+  <script>
+    document.getElementById("theme-toggle").addEventListener("click", function () {
+      document.documentElement.classList.toggle("dark");
+    });
+  </script>
 </body>
 </html>

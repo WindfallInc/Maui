@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maui v2 Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f7f7f4;
+      color: #202124;
+    }
+
+    html.dark {
+      color-scheme: dark;
+      background: #161716;
+      color: #f3f3ee;
+    }
+
+    body { margin: 0; min-height: 100vh; }
+    main { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0; }
+    section { border-top: 1px solid #d8d8d0; padding: 28px 0; }
+    .dark section { border-color: #343631; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 4.5rem); line-height: 1; }
+    h2 { margin-bottom: 12px; font-size: 1rem; letter-spacing: 0; }
+    p { max-width: 62ch; line-height: 1.6; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .button {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      padding: 12px 18px;
+      transition: box-shadow 160ms ease, transform 160ms ease, background 160ms ease, color 160ms ease;
+    }
+    .button:active { transform: translateY(1px); }
+    .padding { padding: 20px 0; }
+    .blue { background: #d9edff; color: #064a82; }
+    h1.blue { background: transparent; color: #1464d2; }
+    .red { background: #ffe1df; color: #b3261e; }
+    h1.red { background: transparent; color: #c5221f; }
+    .orange { background: #ffe5c2; color: #984c00; }
+    h1.orange { background: transparent; color: #e8710a; }
+    .white { background: #f5f5f0; color: #161716; }
+    .shadow { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18); }
+    .outline { outline: 3px solid #1464d2; outline-offset: 3px; }
+    .plain-card { border: 1px solid #d8d8d0; border-radius: 8px; padding: 18px; }
+    .dark .plain-card { border-color: #343631; }
+    .wide { max-width: 100%; }
+    .tall { min-height: 120px; display: grid; place-items: center start; }
+  </style>
+  <script>
+    window.MauiConfig = {
+      variants: {
+        tall: function () {
+          return window.innerHeight > 700;
+        }
+      }
+    };
+  </script>
+</head>
+<body>
+  <main>
+    <h1 class="padding blue md:red lg:orange">Header</h1>
+
+    <section>
+      <h2>Responsive Color</h2>
+      <p class="blue md:red lg:orange">
+        Resize the viewport. Maui removes inactive variant tokens and leaves the active classes in normal class order.
+      </p>
+    </section>
+
+    <section>
+      <h2>Hover And Stacked Variants</h2>
+      <button class="button blue md:red hover:shadow md:hover:orange dark:white">Click me</button>
+    </section>
+
+    <section>
+      <h2>Dark Mode</h2>
+      <div class="row">
+        <button class="button blue dark:white" id="theme-toggle" type="button">Toggle dark</button>
+        <p class="light:blue dark:white">This text changes when the root <code>dark</code> class changes.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>State Variants</h2>
+      <button class="button blue focus:outline active:orange disabled:white" type="button">Focus or press me</button>
+      <button class="button disabled:white" type="button" disabled>Disabled</button>
+    </section>
+
+    <section>
+      <h2>Custom Variant</h2>
+      <div class="plain-card tall:wide tall:orange">
+        The <code>tall:</code> variant comes from <code>window.MauiConfig</code>.
+      </div>
+    </section>
+
+    <section>
+      <h2>Plain CSS</h2>
+      <p class="plain-card blue hover:shadow md:wide">
+        These are ordinary CSS classes. Maui does not require Tailwind, Orca, generated CSS, npm, or a build step.
+      </p>
+    </section>
+  </main>
+
+  <script src="../maui.js"></script>
+  <script>
+    document.getElementById("theme-toggle").addEventListener("click", function () {
+      document.documentElement.classList.toggle("dark");
+    });
+  </script>
+</body>
+</html>
