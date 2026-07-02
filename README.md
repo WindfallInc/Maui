@@ -24,7 +24,7 @@ You write variants where classes already live. Maui makes the DOM class list loo
 
 ```html
 <link rel="stylesheet" href="styles.css">
-<script src="maui.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/WindfallInc/Maui/maui.min.js"></script>
 
 <h1 class="padding blue md:red lg:orange">
   Header
@@ -187,7 +187,7 @@ Maui.variant("open", function ({ element }) {
 Load Maui and start writing variants. It auto-starts by default.
 
 ```html
-<script src="maui.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/WindfallInc/Maui/maui.min.js"></script>
 ```
 
 To prevent auto-start:
