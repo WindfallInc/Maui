@@ -5,20 +5,16 @@ Maui is a lightweight zero-config JavaScript variant engine. It lets you write r
 ```html
 <script src="maui.js"></script>
 
-<button class="button blue md:red hover:shadow md:hover:orange dark:white">
-  Click me
-</button>
+<a href="/events" class="button -orange -orange-700::hover">See events</a>
 ```
 
-Maui reads class tokens that contain `:`, removes those variant tokens from the live DOM class list, and adds the resolved class names when their variants are active.
+Maui removes recognized variant tokens from the live class list. In this example it adds `-orange-700` while the link is hovered and removes it when hover ends. The class can come from any stylesheet.
 
 It does not generate CSS. It does not require a build step, npm, configuration, custom attributes, Tailwind, Orca, or any other CSS framework.
 
 ## Why Maui Exists
 
-CSS frameworks made variant syntax feel natural: `md:`, `hover:`, `dark:`, and stacked forms like `md:hover:` are easy to read. Maui brings that authoring style to plain HTML and any CSS class names you already have.
-
-You write variants where classes already live. Maui makes the DOM class list look like the variant rules were resolved by CSS.
+Maui lets you say when a class should apply right where you use it, without adding a CSS rule or a JavaScript handler for each condition. Your stylesheet still decides what the class does.
 
 ## Zero-Config Usage
 
@@ -26,7 +22,7 @@ You write variants where classes already live. Maui makes the DOM class list loo
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/gh/WindfallInc/Maui/maui.min.js"></script>
 
-<h1 class="padding blue md:red lg:orange">
+<h1 class="padding blue red::md orange::lg">
   Header
 </h1>
 ```
@@ -37,7 +33,7 @@ At small sizes the rendered class list is:
 <h1 class="padding blue">Header</h1>
 ```
 
-At `md` and larger:
+From `md` up to `lg`:
 
 ```html
 <h1 class="padding blue red">Header</h1>
@@ -49,7 +45,7 @@ At `lg` and larger:
 <h1 class="padding blue red orange">Header</h1>
 ```
 
-Breakpoints are min-width, just like common CSS media-query variants. If multiple variants resolve, Maui preserves class order and lets normal CSS decide the visual result.
+Breakpoints are min-width, just like CSS media queries. If multiple variants resolve, normal CSS specificity and stylesheet source order determine which styles win, not the order of classes in HTML.
 
 ## Class Syntax
 
@@ -59,16 +55,16 @@ Use normal classes normally:
 <div class="card blue padding">...</div>
 ```
 
-Add a variant by prefixing a class with `variant:`:
+Add a condition after the class name using `class::variant`:
 
 ```html
-<div class="card md:wide hover:shadow">...</div>
+<div class="card wide::md shadow::hover">...</div>
 ```
 
-Stack variants by chaining them:
+Stack conditions with `class::variant::variant`. Every condition must match:
 
 ```html
-<button class="button blue md:red hover:shadow md:hover:orange dark:white">
+<button class="button blue red::md shadow::hover orange::md::hover white::dark">
   Click me
 </button>
 ```
@@ -80,6 +76,14 @@ That means:
 - `shadow` is present while hovered.
 - `orange` is present only at `md` and larger while hovered.
 - `white` is present when `html` has the `dark` class.
+
+Single colons are literal. In the example below, `row:grid` and `sm:twelve` are always present, and Maui toggles the literal class `md:six` on hover.
+
+```html
+<div class="row:grid sm:twelve md:six::hover">...</div>
+```
+
+Unknown or malformed variant tokens stay in the class list. If a class is already present without a condition, Maui leaves it in place even after a condition for that class stops matching. Maui also watches for new elements and changes to class attributes after startup.
 
 ## Default Variants
 
@@ -171,7 +175,7 @@ Post-load API:
 Then use it like any built-in variant:
 
 ```html
-<div class="panel tall:spacious">...</div>
+<div class="panel spacious::tall">...</div>
 ```
 
 Custom matchers receive a context object:

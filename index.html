@@ -82,6 +82,10 @@
       transform: translateY(1px);
     }
 
+    a.button { display: inline-block; text-decoration: none; }
+    .-orange { background: #ffe5c2; color: #793700; }
+    .-orange-700 { background: #a84304; color: #fff; }
+
     .padding {
       padding: 20px 0;
     }
@@ -162,50 +166,49 @@
 </head>
 <body>
   <main>
-    <h1 class="padding blue md:red lg:orange">Header</h1>
+    <h1 class="padding blue red::md orange::lg">Header</h1>
 
     <section>
       <h2>Responsive Color</h2>
-      <p class="blue md:red lg:orange">
+      <p class="blue red::md orange::lg">
         Resize the viewport. Maui removes inactive variant tokens and leaves the active classes in normal class order.
       </p>
     </section>
 
     <section>
       <h2>Hover And Stacked Variants</h2>
-      <button class="button blue md:red hover:shadow md:hover:orange dark:white">
-        Click me
-      </button>
+      <a href="/events" class="button -orange -orange-700::hover">See events</a>
+      <button class="button blue red::md shadow::hover orange::md::hover white::dark">Click me</button>
     </section>
 
     <section>
       <h2>Dark Mode</h2>
       <div class="row">
-        <button class="button blue dark:white" id="theme-toggle" type="button">Toggle dark</button>
-        <p class="light:blue dark:white">This text changes when the root <code>dark</code> class changes.</p>
+        <button class="button blue white::dark" id="theme-toggle" type="button">Toggle dark</button>
+        <p class="blue::light white::dark">This text changes when the root <code>dark</code> class changes.</p>
       </div>
     </section>
 
     <section>
       <h2>State Variants</h2>
-      <button class="button blue focus:outline active:orange disabled:white" type="button">
+      <button class="button blue outline::focus orange::active white::disabled" type="button">
         Focus or press me
       </button>
-      <button class="button disabled:white" type="button" disabled>
+      <button class="button white::disabled" type="button" disabled>
         Disabled
       </button>
     </section>
 
     <section>
       <h2>Custom Variant</h2>
-      <div class="plain-card tall:wide tall:orange">
-        The <code>tall:</code> variant comes from <code>window.MauiConfig</code>.
+      <div class="plain-card wide::tall orange::tall">
+        The <code>tall</code> variant comes from <code>window.MauiConfig</code>.
       </div>
     </section>
 
     <section>
       <h2>Plain CSS</h2>
-      <p class="plain-card blue hover:shadow md:wide">
+      <p class="plain-card blue shadow::hover wide::md">
         These are ordinary CSS classes. Maui does not require Tailwind, Orca, generated CSS, npm, or a build step.
       </p>
     </section>

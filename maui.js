@@ -1,60 +1,54 @@
+// Generated from src/maui.js.
 (function () {
   "use strict";
 
-  var BUILTIN_BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 };
-  var MEDIA_VARIANTS = {
+  const BUILTIN_BREAKPOINTS = {
+    sm: 640,
+    md: 768,
+    lg: 1024,
+    xl: 1280,
+    "2xl": 1536,
+  };
+
+  const MEDIA_VARIANTS = {
     landscape: "(orientation: landscape)",
     portrait: "(orientation: portrait)",
     touch: "(pointer: coarse)",
     mouse: "(pointer: fine)",
     "motion-safe": "(prefers-reduced-motion: no-preference)",
     "motion-reduce": "(prefers-reduced-motion: reduce)",
-    print: "print"
+    print: "print",
   };
 
-  var root = window;
+  const hasWindow = typeof window !== "undefined";
+  const root = hasWindow ? window : globalThis;
 
   function copyBreakpoints(source) {
     return Object.assign({}, source);
   }
 
   function splitClasses(value) {
-    return (value || "").trim().split(/\s+/).filter(Boolean);
+    return value.match(/[^\t\n\f\r ]+/g) || [];
   }
 
-  function unique(tokens) {
-    return tokens.filter(function (token, index) {
-      return tokens.indexOf(token) === index;
-    });
-  }
+  const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
   function createMaui() {
-    var builtinVariants = {
-      hover: function (context) {
-        return state.hovered.has(context.element);
+    const builtinVariants = {
+      hover: ({ element, state }) => state.hovered.has(element),
+      focus: ({ element }) => element.ownerDocument.activeElement === element,
+      "focus-within": ({ element }) => {
+        const active = element.ownerDocument.activeElement;
+        return active === element || element.contains(active);
       },
-      focus: function (context) {
-        return context.element.ownerDocument.activeElement === context.element;
-      },
-      "focus-within": function (context) {
-        var active = context.element.ownerDocument.activeElement;
-        return active === context.element || context.element.contains(active);
-      },
-      active: function (context) {
-        return state.active.has(context.element);
-      },
-      disabled: function (context) {
-        return context.element.hasAttribute("disabled") || context.element.getAttribute("aria-disabled") === "true";
-      },
-      dark: function (context) {
-        return context.element.ownerDocument.documentElement.classList.contains("dark");
-      },
-      light: function (context) {
-        return !context.element.ownerDocument.documentElement.classList.contains("dark");
-      }
+      active: ({ element, state }) => state.active.has(element),
+      disabled: ({ element }) =>
+        element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true",
+      dark: ({ element }) => element.ownerDocument.documentElement.classList.contains("dark"),
+      light: ({ element }) => !element.ownerDocument.documentElement.classList.contains("dark"),
     };
 
-    var state = {
+    const state = {
       breakpoints: copyBreakpoints(BUILTIN_BREAKPOINTS),
       variants: Object.assign({}, builtinVariants),
       hovered: new Set(),
@@ -64,117 +58,181 @@
       started: false,
       media: new Map(),
       listeners: [],
-      autoStart: true
+      autoStart: true,
     };
 
     function viewportWidth() {
+      if (!hasWindow) return 0;
       return root.innerWidth || root.document.documentElement.clientWidth || 0;
     }
 
     function mediaMatches(query) {
-      var media = state.media.get(query);
+      if (!hasWindow || !root.matchMedia) return false;
+      let media = state.media.get(query);
+
       if (!media) {
         media = root.matchMedia(query);
         state.media.set(query, media);
-        var refresh = function () { return api.refresh(); };
+
+        const refresh = () => api.refresh();
         if (media.addEventListener) media.addEventListener("change", refresh);
         else if (media.addListener) media.addListener(refresh);
       }
+
       return media.matches;
     }
 
-    function parse(source) {
-      var base = [];
-      var rules = [];
-      splitClasses(source).forEach(function (token) {
-        if (!token.includes(":")) {
-          base.push(token);
-          return;
-        }
-        var parts = token.split(":").filter(Boolean);
-        var className = parts.pop();
-        if (!className || parts.length === 0) return;
-        rules.push({ token: token, variants: parts, className: className });
-      });
-      return { source: source, base: base, rules: rules, lastClass: null };
+    function parse(token) {
+      if (!token.includes("::")) return token;
+
+      const [className, ...variants] = token.split("::");
+      if (!className || variants.some((name) => !name || name.includes(":"))) return token;
+      return { token, variants, className };
     }
 
-    function getMeta(element) {
-      var current = element.getAttribute("class") || "";
-      var existing = state.meta.get(element);
-      if (existing && (current === existing.source || current === existing.lastClass)) return existing;
-      var parsed = parse(current);
-      state.meta.set(element, parsed);
-      return parsed;
+    function getMeta(element, current) {
+      const existing = state.meta.get(element);
+      if (existing && current === existing.lastClass) return existing;
+
+      const tokens = splitClasses(current);
+      let entries = tokens.map(parse);
+      if (existing && existing.hidden.length && tokens.length) {
+        const previous = new Set(splitClasses(existing.lastClass));
+        const keepsClasses = !previous.size || tokens.some((token) => previous.has(token));
+        const declaresRules = entries.some((entry) => typeof entry !== "string" && !previous.has(entry.token));
+        const addsOnly = [...previous].every((token) => tokens.includes(token));
+
+        // Class edits based on the live list should not discard hidden rules or adopt their outputs.
+        if (keepsClasses && (!declaresRules || addsOnly)) {
+          entries = entries.filter((entry) => !existing.generated.has(entry));
+          entries.push(...existing.hidden);
+        }
+      }
+
+      const meta = {
+        entries,
+        hasRules: entries.some((entry) => typeof entry !== "string"),
+        lastClass: current,
+        hidden: [],
+        generated: new Set(),
+      };
+      state.meta.set(element, meta);
+      return meta;
+    }
+
+    function variantKnown(name) {
+      return hasOwn(state.breakpoints, name) || hasOwn(MEDIA_VARIANTS, name) ||
+        (hasOwn(state.variants, name) && typeof state.variants[name] === "function");
     }
 
     function variantActive(name, element) {
-      if (Object.prototype.hasOwnProperty.call(state.breakpoints, name)) {
+      if (hasOwn(state.breakpoints, name)) {
         return viewportWidth() >= Number(state.breakpoints[name]);
       }
-      if (Object.prototype.hasOwnProperty.call(MEDIA_VARIANTS, name)) {
+
+      if (hasOwn(MEDIA_VARIANTS, name)) {
         return mediaMatches(MEDIA_VARIANTS[name]);
       }
-      var matcher = state.variants[name];
-      return typeof matcher === "function" && !!matcher({ element: element, window: root, state: state });
+
+      const matcher = state.variants[name];
+      if (typeof matcher !== "function") return false;
+
+      return !!matcher({ element, window: root, state });
     }
 
-    function ruleActive(rule, element) {
-      return rule.variants.every(function (name) {
-        return variantActive(name, element);
-      });
-    }
+    function resolve(meta, element, current) {
+      const base = [];
+      const active = [];
+      meta.hidden = [];
+      meta.generated.clear();
 
-    function resolve(element) {
-      var meta = getMeta(element);
-      var next = meta.base.slice();
-      meta.rules.forEach(function (rule) {
-        if (ruleActive(rule, element)) next.push(rule.className);
-      });
-      return unique(next).join(" ");
+      for (const entry of meta.entries) {
+        if (typeof entry === "string") {
+          base.push(entry);
+        } else if (!entry.variants.every(variantKnown)) {
+          base.push(entry.token);
+        } else {
+          meta.hidden.push(entry);
+          if (entry.variants.every((name) => variantActive(name, element))) active.push(entry.className);
+        }
+      }
+
+      const next = new Set(base);
+      for (const className of active) {
+        if (!next.has(className)) meta.generated.add(className);
+        next.add(className);
+      }
+      const resolved = [...next].join(" ");
+      return !meta.hidden.length && base.join(" ") === splitClasses(current).join(" ") ? current : resolved;
     }
 
     function refreshElement(element) {
-      if (!element || element.nodeType !== 1 || !element.hasAttribute("class")) return;
-      var next = resolve(element);
-      var current = element.getAttribute("class") || "";
-      if (current === next) return;
-      var meta = state.meta.get(element);
-      if (meta) meta.lastClass = next;
-      element.setAttribute("class", next);
+      if (!element || element.nodeType !== 1) return;
+      const current = element.getAttribute("class");
+      if (current === null) {
+        state.meta.delete(element);
+        return;
+      }
+
+      const meta = getMeta(element, current);
+      if (!meta.hasRules) return;
+      const next = resolve(meta, element, current);
+      meta.lastClass = next;
+      if (current !== next) element.setAttribute("class", next);
     }
 
     function refreshTree(rootNode) {
       if (!rootNode || rootNode.nodeType !== 1) return;
+
       refreshElement(rootNode);
       rootNode.querySelectorAll("[class]").forEach(refreshElement);
     }
 
     function refreshAncestors(element) {
-      var current = element;
+      let current = element;
       while (current && current.nodeType === 1) {
         refreshElement(current);
         current = current.parentElement;
       }
     }
 
+    function onClassMutation(target) {
+      if (target === target.ownerDocument.documentElement) {
+        api.refresh();
+        return;
+      }
+
+      refreshElement(target);
+    }
+
+    function updateHover({ target, relatedTarget }, hovered) {
+      for (let element = target; element && element.nodeType === 1; element = element.parentElement) {
+        if (relatedTarget && relatedTarget.nodeType && element.contains(relatedTarget)) break;
+        if (hovered) state.hovered.add(element);
+        else state.hovered.delete(element);
+        refreshElement(element);
+      }
+    }
+
     function observe() {
-      if (state.observer) return;
-      state.observer = new root.MutationObserver(function (mutations) {
-        mutations.forEach(function (mutation) {
+      if (!hasWindow || state.observer) return;
+
+      state.observer = new root.MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
           if (mutation.type === "attributes" && mutation.attributeName === "class") {
-            if (mutation.target === mutation.target.ownerDocument.documentElement) api.refresh();
-            else refreshElement(mutation.target);
+            onClassMutation(mutation.target);
             return;
           }
+
           mutation.addedNodes.forEach(refreshTree);
         });
       });
+
       state.observer.observe(root.document.documentElement, {
         attributes: true,
         attributeFilter: ["class"],
         childList: true,
-        subtree: true
+        subtree: true,
       });
     }
 
@@ -184,31 +242,28 @@
     }
 
     function addListeners() {
-      var doc = root.document;
-      listen(root, "resize", function () { return api.refresh(); });
-      listen(root, "orientationchange", function () { return api.refresh(); });
-      listen(doc, "mouseover", function (event) {
-        state.hovered.add(event.target);
-        refreshAncestors(event.target);
-      });
-      listen(doc, "mouseout", function (event) {
-        if (event.relatedTarget && event.target.contains(event.relatedTarget)) return;
-        state.hovered.delete(event.target);
-        refreshAncestors(event.target);
-      });
-      listen(doc, "focusin", function (event) { return refreshAncestors(event.target); });
-      listen(doc, "focusout", function (event) {
-        return setTimeout(function () { return refreshAncestors(event.target); }, 0);
-      });
-      var press = function (event) {
+      const doc = root.document;
+
+      listen(root, "resize", () => api.refresh());
+      listen(root, "orientationchange", () => api.refresh());
+
+      listen(doc, "mouseover", (event) => updateHover(event, true));
+      listen(doc, "mouseout", (event) => updateHover(event, false));
+
+      listen(doc, "focusin", (event) => refreshAncestors(event.target));
+      listen(doc, "focusout", (event) => setTimeout(() => refreshAncestors(event.target), 0));
+
+      const press = (event) => {
         state.active.add(event.target);
         refreshAncestors(event.target);
       };
-      var release = function () {
+
+      const release = () => {
         state.active.forEach(refreshAncestors);
         state.active.clear();
         api.refresh();
       };
+
       listen(doc, "pointerdown", press);
       listen(doc, "mousedown", press);
       listen(doc, "touchstart", press, { passive: true });
@@ -221,78 +276,97 @@
 
     function applyConfig(config) {
       if (!config) return;
+
       if (config.autoStart === false) state.autoStart = false;
-      Object.entries(config.breakpoints || {}).forEach(function (entry) {
-        state.breakpoints[entry[0]] = Number(entry[1]);
+
+      Object.entries(config.breakpoints || {}).forEach(([name, value]) => {
+        state.breakpoints[name] = Number(value);
       });
-      Object.entries(config.variants || {}).forEach(function (entry) {
-        if (typeof entry[1] === "function") state.variants[entry[0]] = entry[1];
+
+      Object.entries(config.variants || {}).forEach(([name, matcher]) => {
+        if (typeof matcher === "function") state.variants[name] = matcher;
       });
     }
 
-    var api = {
-      start: function () {
-        if (state.started) return api;
+    const api = {
+      start() {
+        if (!hasWindow || state.started) return api;
+
         state.started = true;
         refreshTree(root.document.documentElement);
         observe();
         addListeners();
         return api;
       },
-      stop: function () {
+
+      stop() {
         if (!state.started) return api;
+
         state.started = false;
         if (state.observer) state.observer.disconnect();
         state.observer = null;
-        state.listeners.forEach(function (listener) {
-          listener[0].removeEventListener(listener[1], listener[2], listener[3]);
+
+        state.listeners.forEach(([target, type, handler, options]) => {
+          target.removeEventListener(type, handler, options);
         });
         state.listeners = [];
         state.hovered.clear();
         state.active.clear();
         return api;
       },
-      refresh: function () {
-        refreshTree(root.document.documentElement);
+
+      refresh() {
+        if (hasWindow) refreshTree(root.document.documentElement);
         return api;
       },
-      breakpoint: function (name, value) {
+
+      breakpoint(name, value) {
         state.breakpoints[name] = Number(value);
         if (state.started) api.refresh();
         return api;
       },
-      variant: function (name, matcher) {
-        if (typeof matcher !== "function") throw new TypeError("Maui.variant(name, matcher) requires a matcher function.");
+
+      variant(name, matcher) {
+        if (typeof matcher !== "function") {
+          throw new TypeError("Maui.variant(name, matcher) requires a matcher function.");
+        }
+
         state.variants[name] = matcher;
         if (state.started) api.refresh();
         return api;
       },
-      defaults: function () {
+
+      defaults() {
         return {
           autoStart: state.autoStart,
           breakpoints: copyBreakpoints(state.breakpoints),
-          variants: Object.assign({}, state.variants)
+          variants: Object.assign({}, state.variants),
         };
       },
-      reset: function () {
+
+      reset() {
         state.breakpoints = copyBreakpoints(BUILTIN_BREAKPOINTS);
         state.variants = Object.assign({}, builtinVariants);
         state.autoStart = true;
         if (state.started) api.refresh();
         return api;
-      }
+      },
     };
 
     applyConfig(root.MauiConfig);
-    if (state.autoStart) {
+
+    if (hasWindow && state.autoStart) {
       if (root.document.readyState === "loading") {
-        root.document.addEventListener("DOMContentLoaded", function () { return api.start(); }, { once: true });
+        root.document.addEventListener("DOMContentLoaded", () => api.start(), { once: true });
       } else {
         api.start();
       }
     }
+
     return api;
   }
 
-  root.Maui = createMaui();
+  const Maui = createMaui();
+
+  if (hasWindow) root.Maui = Maui;
 })();

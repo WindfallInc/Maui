@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -79,7 +80,7 @@ function cleanup(context) {
 }
 
 test("preserves base classes and removes inactive variant tokens", async () => {
-  const context = await setup('<h1 id="title" class="padding blue md:red">Header</h1>', {
+  const context = await setup('<h1 id="title" class="padding blue red::md">Header</h1>', {
     width: 500,
   });
 
@@ -88,7 +89,7 @@ test("preserves base classes and removes inactive variant tokens", async () => {
 });
 
 test("activates breakpoint variants with min-width behavior", async () => {
-  const context = await setup('<h1 id="title" class="padding blue md:red lg:orange">Header</h1>', {
+  const context = await setup('<h1 id="title" class="padding blue red::md orange::lg">Header</h1>', {
     width: 1100,
   });
 
@@ -98,22 +99,66 @@ test("activates breakpoint variants with min-width behavior", async () => {
 
 test("activates stacked variants only when every variant matches", async () => {
   const context = await setup(
-    '<button id="button" class="button blue md:red hover:shadow md:hover:orange">Click</button>',
-    { width: 800 }
+    '<button id="button" class="button -orange shadow::hover -orange-700::md::hover">Click</button>',
+    { width: 500 }
   );
   const button = context.document.getElementById("button");
 
-  assert.equal(button.className, "button blue red");
+  assert.equal(button.className, "button -orange");
   button.dispatchEvent(new context.window.MouseEvent("mouseover", { bubbles: true }));
-  assert.equal(button.className, "button blue red shadow orange");
+  assert.equal(button.className, "button -orange shadow");
+
+  setViewport(context.window, 800);
+  context.window.dispatchEvent(new context.window.Event("resize"));
+  assert.equal(button.className, "button -orange shadow -orange-700");
 
   button.dispatchEvent(new context.window.MouseEvent("mouseout", { bubbles: true }));
-  assert.equal(button.className, "button blue red");
+  assert.equal(button.className, "button -orange");
+  cleanup(context);
+});
+
+test("toggles a link's hover class when the pointer enters and leaves a child", async () => {
+  const context = await setup('<a href="/events" class="button -orange -orange-700::hover"><span>See events</span></a>');
+  const link = context.document.querySelector("a");
+  const label = link.firstElementChild;
+  const mouse = (target, type, relatedTarget) =>
+    target.dispatchEvent(new context.window.MouseEvent(type, { bubbles: true, relatedTarget }));
+
+  assert.equal(link.className, "button -orange");
+  mouse(label, "mouseover");
+  assert.equal(link.className, "button -orange -orange-700");
+  mouse(label, "mouseout", link);
+  mouse(link, "mouseover", label);
+  assert.equal(link.className, "button -orange -orange-700");
+  mouse(link, "mouseout");
+  assert.equal(link.className, "button -orange");
+  cleanup(context);
+});
+
+test("keeps literal Orca grid classes and toggles a single-colon class", async () => {
+  const context = await setup('<div class="row:grid md:six sm:twelve md:six::hover lg:six::hover"></div>');
+  const grid = context.document.body.firstElementChild;
+
+  assert.equal(grid.className, "row:grid md:six sm:twelve");
+  grid.dispatchEvent(new context.window.MouseEvent("mouseover", { bubbles: true }));
+  assert.equal(grid.className, "row:grid md:six sm:twelve lg:six");
+  grid.dispatchEvent(new context.window.MouseEvent("mouseout", { bubbles: true }));
+  assert.equal(grid.className, "row:grid md:six sm:twelve");
+  cleanup(context);
+});
+
+test("leaves unknown and malformed variant tokens intact", async () => {
+  const classes = "button red::unknown red::hover::missing ::hover red:: red:::hover red::::hover red::toString";
+  const context = await setup(`<button class="${classes}">Click</button>`);
+  const button = context.document.querySelector("button");
+
+  button.dispatchEvent(new context.window.MouseEvent("mouseover", { bubbles: true }));
+  assert.equal(button.className, classes);
   cleanup(context);
 });
 
 test("resolves dark and light variants from the document element", async () => {
-  const context = await setup('<p id="theme" class="light:blue dark:white">Theme</p>');
+  const context = await setup('<p id="theme" class="blue::light white::dark">Theme</p>');
   const theme = context.document.getElementById("theme");
 
   assert.equal(theme.className, "blue");
@@ -125,7 +170,7 @@ test("resolves dark and light variants from the document element", async () => {
 
 test("resolves hover, focus, active, and disabled state variants", async () => {
   const context = await setup(
-    '<button id="button" class="button hover:shadow focus:outline active:orange disabled:white">Click</button><button id="disabled" class="button disabled:white" disabled>Disabled</button>'
+    '<button id="button" class="button shadow::hover outline::focus orange::active white::disabled">Click</button><button id="disabled" class="button white::disabled" disabled>Disabled</button>'
   );
   const button = context.document.getElementById("button");
   const disabled = context.document.getElementById("disabled");
@@ -149,35 +194,37 @@ test("resolves hover, focus, active, and disabled state variants", async () => {
 });
 
 test("registers custom breakpoints and variants and refreshes after start", async () => {
-  const context = await setup('<div id="box" class="box xxl:wide tall:high">Box</div>', {
+  const context = await setup('<div id="box" class="box wide::xxl high::tall">Box</div>', {
     width: 900,
   });
   const box = context.document.getElementById("box");
 
-  assert.equal(box.className, "box");
+  assert.equal(box.className, "box wide::xxl high::tall");
   context.Maui.breakpoint("xxl", 800);
-  assert.equal(box.className, "box wide");
+  assert.equal(box.className, "box high::tall wide");
 
   context.Maui.variant("tall", () => true);
   assert.equal(box.className, "box wide high");
+  context.Maui.reset();
+  assert.equal(box.className, "box wide::xxl high::tall");
   cleanup(context);
 });
 
 test("honors autoStart false until start is called", async () => {
-  const context = await setup('<div id="box" class="box md:wide">Box</div>', {
+  const context = await setup('<div id="box" class="box wide::md">Box</div>', {
     width: 900,
     config: { autoStart: false },
   });
   const box = context.document.getElementById("box");
 
-  assert.equal(box.className, "box md:wide");
+  assert.equal(box.className, "box wide::md");
   context.Maui.start();
   assert.equal(box.className, "box wide");
   cleanup(context);
 });
 
 test("stop removes automatic listeners while refresh still resolves manually", async () => {
-  const context = await setup('<div id="box" class="box md:wide">Box</div>', {
+  const context = await setup('<div id="box" class="box wide::md">Box</div>', {
     width: 500,
   });
   const box = context.document.getElementById("box");
@@ -198,20 +245,41 @@ test("mutation observer resolves added elements and class changes", async () => 
   const box = context.document.createElement("div");
 
   box.id = "box";
-  box.className = "box md:wide";
+  box.className = "box wide::md";
   root.append(box);
   await tick();
 
   assert.equal(box.className, "box wide");
 
-  box.className = "box hover:shadow";
+  box.className = "box shadow::hover";
   await tick();
+  assert.equal(box.className, "box");
+  box.dispatchEvent(new context.window.MouseEvent("mouseover", { bubbles: true }));
+  assert.equal(box.className, "box shadow");
+  box.dispatchEvent(new context.window.MouseEvent("mouseout", { bubbles: true }));
   assert.equal(box.className, "box");
   cleanup(context);
 });
 
+test("keeps hover rules after ordinary class edits without adopting generated classes", async () => {
+  const context = await setup('<div class="box md:six::hover"></div>');
+  const box = context.document.body.firstElementChild;
+  const mouse = (type) => box.dispatchEvent(new context.window.MouseEvent(type, { bubbles: true }));
+
+  mouse("mouseover");
+  assert.equal(box.className, "box md:six");
+  box.classList.add("row:grid", "shadow::hover");
+  await tick();
+  assert.deepEqual(new Set(box.classList), new Set(["box", "row:grid", "md:six", "shadow"]));
+  mouse("mouseout");
+  assert.equal(box.className, "box row:grid");
+  mouse("mouseover");
+  assert.deepEqual(new Set(box.classList), new Set(["box", "row:grid", "md:six", "shadow"]));
+  cleanup(context);
+});
+
 test("does not loop endlessly while resolving class mutations", async () => {
-  const context = await setup('<div id="box" class="box md:wide">Box</div>', {
+  const context = await setup('<div id="box" class="box wide::md">Box</div>', {
     width: 900,
     config: { autoStart: false },
   });
@@ -232,3 +300,32 @@ test("does not loop endlessly while resolving class mutations", async () => {
   observer.disconnect();
   cleanup(context);
 });
+
+for (const bundle of ["maui.js", "dist/maui.js", "maui.min.js"]) {
+  test(`${bundle} auto-starts and resolves class-first variants as a classic script`, () => {
+    const script = readFileSync(new URL(`../${bundle}`, import.meta.url), "utf8");
+    const { window } = new JSDOM(
+      '<a href="/events" class="button -orange -orange-700::hover row:grid md:six::md::hover">See events</a>',
+      { runScripts: "outside-only" }
+    );
+    try {
+      setViewport(window, 500);
+      window.eval(script);
+      window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+      const link = window.document.querySelector("a");
+      assert.equal(link.className, "button -orange row:grid");
+
+      link.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
+      assert.equal(link.className, "button -orange row:grid -orange-700");
+      setViewport(window, 800);
+      window.dispatchEvent(new window.Event("resize"));
+      assert.equal(link.className, "button -orange row:grid -orange-700 md:six");
+
+      link.dispatchEvent(new window.MouseEvent("mouseout", { bubbles: true }));
+      assert.equal(link.className, "button -orange row:grid");
+    } finally {
+      window.Maui?.stop();
+      window.close();
+    }
+  });
+}
